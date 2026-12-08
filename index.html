@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Traffic Run 3D</title>
+</head>
+<body>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvasWrap"></div>
+
+  <!-- Runtime Error Banner (only visible if an uncaught error occurs) -->
+  <div id="errorBanner" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%] rounded-xl px-4 py-2.5 bg-rose-950/95 border border-rose-500 text-rose-100 text-xs mono shadow-xl">
+    <strong>Error:</strong> <span id="errorText"></span>
+  </div>
+
+  <!-- In-Game HUD Overlay -->
+  <div id="hudOverlay" class="pointer-events-none fixed inset-0 z-20 hidden flex flex-col justify-between p-3 sm:p-5">
+    <!-- Top Row -->
+    <div class="flex items-start justify-between gap-3">
+      <!-- Left: Timer, Speed, Gear, Camera & Near Miss -->
+      <div class="flex flex-col gap-2 pointer-events-auto">
+        <div class="hud-card rounded-2xl px-4 py-2.5 flex items-center gap-3.5">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">Time</div>
+            <div id="hudTimer" class="mono text-2xl sm:text-3xl font-extrabold text-amber-300 leading-tight">75.0s</div>
+          </div>
+          <div class="h-8 w-px bg-white/15"></div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">Speed</div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="hudSpeed" class="mono text-xl sm:text-2xl font-bold text-sky-300">0</span>
+              <span class="text-[11px] text-slate-300 font-semibold">km/h</span>
+              <span id="hudGear" class="mono text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400/50 text-amber-200">G1</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="btnCamToggle" type="button" class="hud-card hover:bg-slate-800 rounded-full px-3 py-1 text-[11px] font-bold text-amber-200 cursor-pointer">[C] 3RD PERSON</button>
+          <span class="hud-card rounded-full px-3 py-1 text-[11px] font-bold text-emerald-300">⚡ Near Miss: <span id="hudNearMiss" class="mono">0</span></span>
+        </div>
+      </div>
+
+      <!-- Center: Compact Progress Bar -->
+      <div class="hidden md:flex flex-col items-center gap-2 max-w-sm flex-1">
+        <div class="hud-card rounded-2xl px-4 py-2.5 w-full">
+          <div class="flex items-center justify-between gap-2 text-xs mb-1.5">
+            <span id="hudSegmentName" class="font-bold text-slate-100 truncate">Ecospace → Bellandur</span>
+            <span id="hudDist" class="mono text-sky-300 font-bold shrink-0">2.20 km</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="hudProgress" class="h-full bg-gradient-to-r from-amber-400 via-orange-400 to-emerald-400 rounded-full" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Menu, Action Buttons & Mini GPS -->
+      <div class="flex items-start gap-2 pointer-events-auto">
+        <div class="flex flex-col gap-1.5 items-end">
+          <button id="btnMenuHud" type="button" title="Main Menu (Esc)" class="hud-card hover:bg-slate-800 rounded-xl px-3 py-1.5 text-xs font-extrabold text-slate-100 cursor-pointer">☰ MENU</button>
+          <div class="flex gap-1.5">
+            <button id="btnMute" type="button" title="Mute (M)" class="hud-card hover:bg-slate-800 rounded-xl p-2 text-xs font-bold cursor-pointer"><span id="muteIcon">🔊</span></button>
+            <button id="btnRetryHud" type="button" title="Retry (R)" class="hud-card hover:bg-slate-800 rounded-xl p-2 text-xs font-extrabold text-amber-300 cursor-pointer">↻</button>
+          </div>
+        </div>
+        <div class="hud-card rounded-2xl p-2 relative">
+          <canvas id="miniGps" width="112" height="112" class="rounded-xl block bg-slate-950/90"></canvas>
+          <div class="absolute bottom-2.5 left-3 text-[9px] font-bold text-sky-400">GPS</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Row: Horn Bar, Touch Controls & Key Hints -->
+    <div class="flex items-end justify-between gap-3">
+      <div id="touchSteer" class="pointer-events-auto hidden flex gap-2">
+        <button id="tLeft" type="button" class="touch-btn w-16 h-16 rounded-2xl text-2xl font-bold">◀</button>
+        <button id="tRight" type="button" class="touch-btn w-16 h-16 rounded-2xl text-2xl font-bold">▶</button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="hud-card rounded-2xl px-4 py-2 flex items-center gap-3">
+          <span class="text-lg">🔥</span>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">[Shift] Nitro</div>
+            <div class="w-24 h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+              <div id="hudNitroBar" class="h-full bg-gradient-to-r from-sky-400 to-cyan-300 rounded-full" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="hud-card rounded-2xl px-4 py-2 flex items-center gap-3">
+          <span class="text-lg">📯</span>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">[Space] Horn</div>
+            <div class="w-20 h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+              <div id="hudHornBar" class="h-full bg-amber-400 rounded-full" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="touchPedal" class="pointer-events-auto hidden flex items-end gap-2">
+        <button id="tHorn" type="button" class="touch-btn w-14 h-14 rounded-2xl text-xl">📯</button>
+        <button id="tBrake" type="button" class="touch-btn w-14 h-14 rounded-2xl text-xs font-bold text-rose-300">BRK</button>
+        <button id="tGas" type="button" class="touch-btn w-16 h-20 rounded-2xl text-xs font-extrabold text-emerald-300">GAS</button>
+      </div>
+
+      <div class="hidden sm:flex hud-card rounded-2xl px-4 py-2 text-xs text-slate-200 gap-3 items-center">
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 mono">W/S</kbd> Gas/Brake</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 mono">A/D</kbd> Steer</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 mono">SHIFT</kbd> Nitro</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 mono">SPACE</kbd> Horn</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 mono">C</kbd> Cam</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 mono">ESC</kbd> Menu</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimal Game Home Overlay -->
+  <div id="menuOverlay" class="fixed inset-0 z-30 flex flex-col items-center justify-between p-6 sm:p-10 bg-gradient-to-b from-slate-950/60 via-slate-950/20 to-slate-950/75">
+    <!-- Top Spacer -->
+    <div></div>
+
+    <!-- Center Title & Controls -->
+    <div class="flex flex-col items-center text-center w-full max-w-md">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[11px] font-bold tracking-widest uppercase text-amber-300 mb-4">
+        🏍️ 3D Highway Runner
+      </div>
+      <h1 class="text-5xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.65)] mb-7">
+        TRAFFIC <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400">RUN 3D</span>
+      </h1>
+
+      <!-- Minimal Mode Selector -->
+      <div class="grid grid-cols-2 gap-3 w-full mb-5">
+        <button id="modeAfternoon" type="button" class="mode-card selected-day rounded-2xl py-3 px-4 text-center cursor-pointer backdrop-blur-md">
+          <div class="font-extrabold text-sm text-sky-200">☀️ DAY</div>
+          <div class="text-[11px] text-slate-300 font-semibold mt-0.5">75s • Normal</div>
+        </button>
+
+        <button id="modeRush" type="button" class="mode-card rounded-2xl py-3 px-4 text-center cursor-pointer backdrop-blur-md">
+          <div class="font-extrabold text-sm text-orange-200">🌇 RUSH HOUR</div>
+          <div class="text-[11px] text-slate-300 font-semibold mt-0.5">95s • Hard</div>
+        </button>
+      </div>
+
+      <button id="btnStart" type="button" class="w-full py-4 px-8 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:brightness-110 active:scale-[0.98] text-slate-950 font-black text-lg tracking-wider transition shadow-[0_12px_32px_rgba(249,115,22,0.45)] cursor-pointer">
+        PLAY
+      </button>
+    </div>
+
+    <!-- Bottom Minimal Key Hint -->
+    <div class="text-[11px] font-semibold tracking-wide text-slate-300/90 bg-slate-950/50 backdrop-blur-md px-4 py-2 rounded-full border border-white/10">
+      <span class="text-amber-300">WASD / Arrows</span> Drive • <span class="text-sky-300">Shift</span> Nitro • <span class="text-amber-300">Space</span> Horn • <span class="text-amber-300">C</span> Camera
+    </div>
+  </div>
+
+  <!-- Result Overlay -->
+  <div id="resultOverlay" class="fixed inset-0 z-40 hidden flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="hud-card rounded-3xl w-full max-w-md p-6 sm:p-7 text-center">
+      <div id="resBadge" class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase mb-3">Run Complete</div>
+      <h2 id="resTitle" class="text-3xl font-extrabold text-white mb-1">Finished!</h2>
+      <p id="resSub" class="text-xs text-slate-300 mb-5">Traffic Run 3D</p>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">
+        <div class="bg-slate-800/80 rounded-2xl p-3 border border-white/10">
+          <div class="text-[10px] uppercase text-slate-300 font-semibold">Time Left</div>
+          <div id="statTime" class="mono text-lg font-extrabold text-amber-300 mt-0.5">0.0s</div>
+        </div>
+        <div class="bg-slate-800/80 rounded-2xl p-3 border border-white/10">
+          <div class="text-[10px] uppercase text-slate-300 font-semibold">Near Miss</div>
+          <div id="statNear" class="mono text-lg font-extrabold text-emerald-300 mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-800/80 rounded-2xl p-3 border border-white/10">
+          <div class="text-[10px] uppercase text-slate-300 font-semibold">Potholes</div>
+          <div id="statPotholes" class="mono text-lg font-extrabold text-orange-300 mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-800/80 rounded-2xl p-3 border border-white/10">
+          <div class="text-[10px] uppercase text-slate-300 font-semibold">Falls</div>
+          <div id="statFalls" class="mono text-lg font-extrabold text-rose-400 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div class="flex gap-3">
+        <button id="btnResRetry" type="button" class="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-slate-950 font-extrabold text-sm cursor-pointer">
+          Play Again (R)
+        </button>
+        <button id="btnResMenu" type="button" class="py-3 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm border border-white/15 cursor-pointer">
+          Menu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
