@@ -1,26 +1,28 @@
-import { ROAD_WIDTH, ROUTE_SCALE, SEGMENTS } from '../config/constants.js';
+import { ORR_FLYOVERS, ORR_SEGMENTS, ROAD_WIDTH, ROUTE_SCALE } from '../config/constants.js';
 import { clamp, lerp, lerpAng, smoothstep } from './math.js';
 
-export function getSegment(ratio) {
-  for (let i = 0; i < SEGMENTS.length; i++) {
-    if (ratio >= SEGMENTS[i].start && ratio < SEGMENTS[i].end) return i;
+export function getSegment(ratio, segments = ORR_SEGMENTS) {
+  for (let i = 0; i < segments.length; i++) {
+    if (ratio >= segments[i].start && ratio < segments[i].end) return i;
   }
-  return SEGMENTS.length - 1;
+  return segments.length - 1;
 }
 
-export function getFlyoverY(ratio) {
-  const bellandur = 7.5 * smoothstep(0.15, 0.20, ratio) * (1 - smoothstep(0.27, 0.32, ratio));
-  const iblur = 8.0 * smoothstep(0.44, 0.49, ratio) * (1 - smoothstep(0.55, 0.60, ratio));
-  const agara = 6.5 * smoothstep(0.67, 0.71, ratio) * (1 - smoothstep(0.75, 0.79, ratio));
-  return Math.max(bellandur, iblur, agara);
+export function getFlyoverY(ratio, flyovers = ORR_FLYOVERS) {
+  let maxY = 0;
+  for (const f of flyovers) {
+    const h = f.height * smoothstep(f.up0, f.up1, ratio) * (1 - smoothstep(f.down0, f.down1, ratio));
+    if (h > maxY) maxY = h;
+  }
+  return maxY;
 }
 
-export function buildSpline(coords) {
+export function buildSpline(coords, routeScale = ROUTE_SCALE, flyovers = ORR_FLYOVERS) {
   const [lng0, lat0] = coords[0];
   const cosLat = Math.cos((lat0 * Math.PI) / 180);
   const raw = coords.map(([lng, lat]) => ({
-    x: (lng - lng0) * 111320 * cosLat * ROUTE_SCALE,
-    z: -(lat - lat0) * 110540 * ROUTE_SCALE,
+    x: (lng - lng0) * 111320 * cosLat * routeScale,
+    z: -(lat - lat0) * 110540 * routeScale,
   }));
 
   // Bevel sharp corners slightly so road mesh never twists
@@ -87,7 +89,7 @@ export function buildSpline(coords) {
     });
   }
   for (let i = 0; i < samples.length; i++) {
-    samples[i].y = 0.08 + getFlyoverY(totalDist > 0 ? samples[i].dist / totalDist : 0);
+    samples[i].y = 0.08 + getFlyoverY(totalDist > 0 ? samples[i].dist / totalDist : 0, flyovers);
   }
   for (let i = 0; i < samples.length; i++) {
     const prev = samples[Math.max(0, i - 1)];

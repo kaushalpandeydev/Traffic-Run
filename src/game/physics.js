@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BIKE, FOOTPATH_W, ROAD_WIDTH, SEGMENTS } from '../config/constants.js';
+import { BIKE, FOOTPATH_W, ORR_SEGMENTS, ROAD_WIDTH } from '../config/constants.js';
 import { clamp, lerp, lerpAng, normAng } from '../engine/math.js';
 import { findNearestIdx, getSegment, sampleSpline } from '../engine/spline.js';
 import { spawnDynamicEntities, spawnSparks } from '../world/entities.js';
@@ -81,7 +81,7 @@ export function triggerHorn() {
 }
 
 export function stepPhysics(dt) {
-  const { player, audio, keys, routeSpline, sparks, entityGroup, potholes, cows, traffic } = gameState;
+  const { player, audio, keys, routeSpline, sparks, entityGroup, cows, traffic } = gameState;
   if (gameState.state !== 'PLAYING' || !player) {
     audio.update(dt, 0, false, false);
     return;
@@ -203,7 +203,7 @@ export function stepPhysics(dt) {
   player.y = lerp(player.y, sp.y, clamp(18 * dt, 0, 1));
   player.pitch = lerp(player.pitch, sp.pitch, clamp(10 * dt, 0, 1));
 
-  const segIdx = getSegment(player.dist / routeSpline.totalDist);
+  const segIdx = getSegment(player.dist / routeSpline.totalDist, gameState.currentMode.segments || ORR_SEGMENTS);
   if (segIdx !== gameState.lastSegIdx) {
     gameState.lastSegIdx = segIdx;
   }
@@ -226,33 +226,6 @@ export function stepPhysics(dt) {
     player.z = sp.z + sp.rz * clampedLat;
     player.heading = lerpAng(player.heading, sp.heading, 0.25);
     player.speed *= 0.92;
-  }
-
-  // Potholes: Small (Shake + Bump) vs Large (1.8s Fall)
-  for (const p of potholes) {
-    if (p.cd > 0) p.cd -= dt;
-    if (p.cd <= 0 && player.grace <= 0 && (player.x - p.x) ** 2 + (player.z - p.z) ** 2 < (p.r + 0.45) ** 2) {
-      gameState.potholesHit++;
-      if (p.size === 'large') {
-        p.cd = 2.6;
-        gameState.fallsCount++;
-        player.fallTimer = 1.8;
-        player.fallDir = gameState.steerSmooth !== 0 ? Math.sign(gameState.steerSmooth) : Math.random() < 0.5 ? 1 : -1;
-        player.fallRoll = 0;
-        player.wobble = 0;
-        gameState.camShake = Math.max(gameState.camShake, 0.58);
-        spawnSparks(player.x, player.y, player.z);
-        spawnSparks(player.x, player.y, player.z);
-        audio.playCrash();
-        break;
-      } else {
-        p.cd = 0.9;
-        player.speed *= 0.75;
-        player.wobble = 0.45;
-        gameState.camShake = Math.max(gameState.camShake, 0.36);
-        audio.playPothole();
-      }
-    }
   }
 
   // Cows

@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { FOOTPATH_W, ROAD_WIDTH, SIGNBOARDS } from '../config/constants.js';
+import { FOOTPATH_W, MODES, ROAD_WIDTH, VARTHUR_GPS } from '../config/constants.js';
+import { VARTHUR_POIS } from '../config/varthurOsmData.js';
 import { mulberry32 } from '../engine/math.js';
 import { isClearOfRoad, sampleSpline } from '../engine/spline.js';
 import { gameState } from '../game/state.js';
-import { makeAsphaltTex, makeChevronTex, makeFacadeTex, makeSignTex } from './textures.js';
+import { makeAsphaltTex, makeChevronTex, makeFacadeTex, makeShopSignTex, makeSignTex } from './textures.js';
 
-export function buildStaticWorld(spline) {
+export function buildStaticWorld(spline, mode = MODES.bengaluru) {
   const { scene } = gameState;
   if (gameState.worldGroup) scene.remove(gameState.worldGroup);
   const worldGroup = new THREE.Group();
@@ -191,9 +192,14 @@ export function buildStaticWorld(spline) {
   dashMats.forEach((m, i) => dashInst.setMatrixAt(i, m));
   worldGroup.add(dashInst);
 
+  const isVarthur = mode.routeKey === 'varthur';
+  const signboards = mode.signboards || MODES.bengaluru.signboards;
+  const finishText = mode.finishText || MODES.bengaluru.finishText;
+  const rumblerRatios = mode.rumblerRatios || MODES.bengaluru.rumblerRatios;
+
   // Overhead Green-and-White Bangalore Highway Signboards
   const steelMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
-  SIGNBOARDS.forEach((sb) => {
+  signboards.forEach((sb) => {
     const pt = sampleSpline(spline, Math.max(14, sb.ratio * spline.totalDist));
     const g = new THREE.Group();
     g.position.set(pt.x, pt.y, pt.z);
@@ -224,7 +230,7 @@ export function buildStaticWorld(spline) {
   fpR.position.x = halfW + 1;
   const fBoard = new THREE.Mesh(
     new THREE.BoxGeometry(ROAD_WIDTH + 2.4, 2.4, 0.35),
-    new THREE.MeshBasicMaterial({ map: makeSignTex('🏁 FINISH • HSR LAYOUT 27TH MAIN', '#065f46', '#fde047') })
+    new THREE.MeshBasicMaterial({ map: makeSignTex(finishText, '#065f46', '#fde047') })
   );
   fBoard.position.set(0, 7.2, 0);
   arch.add(fpL, fpR, fBoard);
@@ -245,33 +251,333 @@ export function buildStaticWorld(spline) {
   const metroMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
   const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5c3a21 });
   const leafGreen = new THREE.MeshLambertMaterial({ color: 0x16a34a });
+  const leafDark = new THREE.MeshLambertMaterial({ color: 0x15803d });
+  const leafPink = new THREE.MeshLambertMaterial({ color: 0xf472b6 });
   const leafOrange = new THREE.MeshLambertMaterial({ color: 0xf97316 });
-  const shopColors = [0xe11d48, 0x0284c7, 0xd97706, 0x059669];
 
-  function addTree(tx, tz, mat) {
-    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 3.2, 6), trunkMat);
-    tr.position.set(tx, 1.6, tz);
-    const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(2.7, 0), mat);
-    cr.position.set(tx, 4.5, tz);
+  const techSignMats = [
+    new THREE.MeshBasicMaterial({ map: makeShopSignTex('ECOSPACE IT PARK', '#0f172a', '#38bdf8') }),
+    new THREE.MeshBasicMaterial({ map: makeShopSignTex('ORR TECH CORRIDOR', '#1e293b', '#facc15') }),
+    new THREE.MeshBasicMaterial({ map: makeShopSignTex('BELLANDUR TECH', '#0f172a', '#34d399') }),
+  ];
+  const indiranagarSignMats = [
+    new THREE.MeshBasicMaterial({ map: makeShopSignTex('THIRD WAVE COFFEE', '#1e293b', '#fde68a') }),
+    new THREE.MeshBasicMaterial({ map: makeShopSignTex('100FT RD BISTRO', '#7c2d12', '#ffffff') }),
+    new THREE.MeshBasicMaterial({ map: makeShopSignTex('INDIRANAGAR CAFE', '#065f46', '#fde047') }),
+    new THREE.MeshBasicMaterial({ map: makeShopSignTex('CMH DARSHINI', '#b91c1c', '#fef08a') }),
+  ];
+  const sobhaSignMat = new THREE.MeshBasicMaterial({
+    map: makeShopSignTex('SOBHA DREAM ACRES', '#0f172a', '#34d399'),
+  });
+  const darshiniSignMats = [
+    new THREE.MeshBasicMaterial({ map: makeShopSignTex('UDUPI DARSHINI', '#b91c1c', '#fef08a') }),
+    new THREE.MeshBasicMaterial({ map: makeShopSignTex('FILTER COFFEE', '#78350f', '#fde68a') }),
+    new THREE.MeshBasicMaterial({ map: makeShopSignTex('HSR BAKERY', '#047857', '#ffffff') }),
+    new THREE.MeshBasicMaterial({ map: makeShopSignTex('TIFFINS & CHAI', '#1d4ed8', '#fef08a') }),
+  ];
+
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+  const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  const whiteTopMat = new THREE.MeshLambertMaterial({
+    color: 0x94a3b8,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const tarPatchMat = new THREE.MeshLambertMaterial({
+    color: 0x1e293b,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const rumblerMat = new THREE.MeshBasicMaterial({
+    color: 0xfacc15,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+  const puddleMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    roughness: 0.12,
+    metalness: 0.65,
+    transparent: true,
+    opacity: 0.45,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+  const shadowMat = new THREE.MeshBasicMaterial({
+    color: 0x0f172a,
+    transparent: true,
+    opacity: 0.22,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+
+  function addTree(tx, tz, mat, isCanopy = false) {
+    const h = isCanopy ? 4.4 : 3.2;
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, h, 6), trunkMat);
+    tr.position.set(tx, h * 0.5, tz);
+    const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(isCanopy ? 4.2 : 2.7, 0), mat);
+    cr.scale.set(isCanopy ? 1.45 : 1.0, isCanopy ? 0.72 : 1.0, isCanopy ? 1.45 : 1.0);
+    cr.position.set(tx, h + (isCanopy ? 1.4 : 1.3), tz);
     worldGroup.add(tr, cr);
   }
 
-  // Shimmering Blue Agara Lake (Zone 3)
-  const lakePt = sampleSpline(spline, spline.totalDist * 0.66);
-  const lake = new THREE.Mesh(
-    new THREE.PlaneGeometry(240, 140),
-    new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.2, metalness: 0.35 })
-  );
-  lake.rotation.x = -Math.PI / 2;
-  lake.position.set(lakePt.x + lakePt.rx * 88, -0.05, lakePt.z + lakePt.rz * 88);
-  worldGroup.add(lake);
+  function addLake(ratioTarget, sideSign) {
+    const lPt = sampleSpline(spline, spline.totalDist * ratioTarget);
+    const lake = new THREE.Mesh(
+      new THREE.PlaneGeometry(240, 140),
+      new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.2, metalness: 0.35 })
+    );
+    lake.rotation.x = -Math.PI / 2;
+    lake.position.set(lPt.x + lPt.rx * sideSign * 88, -0.05, lPt.z + lPt.rz * sideSign * 88);
+    worldGroup.add(lake);
+
+    // Marsh / hyacinth patches & lakeside fence posts along the edge
+    const marshMat = new THREE.MeshLambertMaterial({ color: 0x65a30d });
+    const fenceMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
+    for (let k = -3; k <= 3; k++) {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(7 + rand() * 5, 7), marshMat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(
+        lPt.x + lPt.rx * sideSign * (24 + rand() * 14) + lPt.tx * k * 24,
+        -0.02,
+        lPt.z + lPt.rz * sideSign * (24 + rand() * 14) + lPt.tz * k * 24
+      );
+      worldGroup.add(m);
+
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.5, 0.22), fenceMat);
+      post.position.set(
+        lPt.x + lPt.rx * sideSign * (halfW + FOOTPATH_W + 1.2) + lPt.tx * k * 22,
+        0.75,
+        lPt.z + lPt.rz * sideSign * (halfW + FOOTPATH_W + 1.2) + lPt.tz * k * 22
+      );
+      worldGroup.add(post);
+    }
+  }
+
+  function addPetrolPump(px, pz, heading, brand) {
+    const pg = new THREE.Group();
+    pg.position.set(px, 0, pz);
+    pg.rotation.y = heading;
+
+    const isBP = /bharat/i.test(brand);
+    const isHP = /hindustan/i.test(brand);
+    const canopyCol = isBP ? 0xfacc15 : isHP ? 0xdc2626 : 0xf97316;
+    const accentCol = isBP ? 0x1d4ed8 : isHP ? 0x1e3a8a : 0x0f172a;
+
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(16, 0.16, 14), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
+    pad.position.y = 0.08;
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(14, 0.75, 11), new THREE.MeshLambertMaterial({ color: canopyCol }));
+    canopy.position.y = 5.2;
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(14.1, 0.25, 11.1), new THREE.MeshBasicMaterial({ color: accentCol }));
+    trim.position.y = 5.55;
+
+    const pillarGeo = new THREE.CylinderGeometry(0.22, 0.25, 5.0, 8);
+    const pillarMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+    [[-5.5, -4], [5.5, -4], [-5.5, 4], [5.5, 4]].forEach(([cx, cz]) => {
+      const pil = new THREE.Mesh(pillarGeo, pillarMat);
+      pil.position.set(cx, 2.5, cz);
+      pg.add(pil);
+    });
+
+    const pumpMat = new THREE.MeshLambertMaterial({ color: canopyCol });
+    [-2.5, 2.5].forEach((ix) => {
+      const island = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.5, 2.4), pumpMat);
+      island.position.set(ix, 0.85, 0);
+      pg.add(island);
+    });
+
+    const pylon = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 6.4, 2.2),
+      new THREE.MeshBasicMaterial({ map: makeShopSignTex(brand.toUpperCase().slice(0, 18), isBP ? '#eab308' : isHP ? '#b91c1c' : '#ea580c', '#ffffff') })
+    );
+    pylon.position.set(-7.2, 3.2, 5.8);
+
+    pg.add(pad, canopy, trim, pylon);
+    worldGroup.add(pg);
+  }
+
+  function addPark(px, pz, heading) {
+    const pk = new THREE.Group();
+    pk.position.set(px, 0, pz);
+    pk.rotation.y = heading;
+
+    const lawn = new THREE.Mesh(new THREE.BoxGeometry(20, 0.14, 20), new THREE.MeshLambertMaterial({ color: 0x22c55e }));
+    lawn.position.y = 0.07;
+    const path = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 19), new THREE.MeshLambertMaterial({ color: 0xd6d3d1 }));
+    path.position.y = 0.08;
+    pk.add(lawn, path);
+
+    [[-6, -6], [6, -5], [-5, 6], [6, 5], [0, -7]].forEach(([tx, tz], idx) => {
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 3.2, 6), trunkMat);
+      tr.position.set(tx, 1.6, tz);
+      const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 0), idx % 2 === 0 ? leafGreen : leafPink);
+      cr.position.set(tx, 4.4, tz);
+      pk.add(tr, cr);
+    });
+    worldGroup.add(pk);
+  }
+
+  // Lakes & Route-Specific Landmarks
+  if (isVarthur) {
+    // Project real OSM Petrol Pumps, Parks & Named Buildings along Indiranagar -> Varthur
+    const [lon0, lat0] = VARTHUR_GPS[0];
+    const cosLat = Math.cos((lat0 * Math.PI) / 180);
+    const scale = mode.routeScale || 0.34;
+    const projectPoi = (lon, lat) => ({
+      x: (lon - lon0) * 111320 * cosLat * scale,
+      z: -(lat - lat0) * 110540 * scale,
+    });
+    const placeClearPoi = (lon, lat, ratio, radius, builder) => {
+      const p = projectPoi(lon, lat);
+      const sp = sampleSpline(spline, ratio * spline.totalDist);
+      let px = p.x;
+      let pz = p.z;
+      if (!isClearOfRoad(px, pz, radius, spline)) {
+        const latOff = (px - sp.x) * sp.rx + (pz - sp.z) * sp.rz;
+        const side = latOff >= 0 ? 1 : -1;
+        const safeOff = halfW + FOOTPATH_W + radius + 4.5;
+        px = sp.x + sp.rx * side * safeOff;
+        pz = sp.z + sp.rz * side * safeOff;
+      }
+      if (isClearOfRoad(px, pz, radius, spline)) builder(px, pz, sp.heading);
+    };
+
+    VARTHUR_POIS.petrolPumps.forEach((pp) => {
+      placeClearPoi(pp.lon, pp.lat, pp.ratio, 8.5, (x, z, h) => addPetrolPump(x, z, h, pp.name));
+    });
+    VARTHUR_POIS.parks.forEach((pk) => {
+      placeClearPoi(pk.lon, pk.lat, pk.ratio, 10.5, (x, z, h) => addPark(x, z, h));
+    });
+    VARTHUR_POIS.buildings.forEach((b) => {
+      placeClearPoi(b.lon, b.lat, b.ratio, 7.5, (x, z, h) => {
+        const bh = 14 + rand() * 14;
+        const bldg = new THREE.Mesh(new THREE.BoxGeometry(11, bh, 12), commMat);
+        bldg.position.set(x, bh * 0.5, z);
+        bldg.rotation.y = h;
+        const sign = new THREE.Mesh(
+          new THREE.BoxGeometry(10.2, 1.8, 0.35),
+          new THREE.MeshBasicMaterial({ map: makeShopSignTex(b.name.toUpperCase().slice(0, 20), '#0f172a', '#fde68a') })
+        );
+        sign.position.set(x, bh * 0.72, z);
+        sign.rotation.y = h;
+        worldGroup.add(bldg, sign);
+      });
+    });
+
+    // Varthur Lake (Zone 4, right side)
+    addLake(0.84, 1);
+
+    // HAL Airport Runway, Perimeter Wall & ATC Control Tower (Zone 2, right side)
+    const halPt = sampleSpline(spline, spline.totalDist * 0.40);
+    const halGroup = new THREE.Group();
+    halGroup.position.set(halPt.x + halPt.rx * 62, 0, halPt.z + halPt.rz * 62);
+    halGroup.rotation.y = halPt.heading;
+
+    const runway = new THREE.Mesh(
+      new THREE.PlaneGeometry(34, 240),
+      new THREE.MeshLambertMaterial({ color: 0x334155 })
+    );
+    runway.rotation.x = -Math.PI / 2;
+    runway.position.y = -0.05;
+    const atcBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.6, 3.6, 24, 10),
+      new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+    );
+    atcBase.position.set(-22, 12, -20);
+    const atcCab = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.4, 3.2, 4.2, 10),
+      new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.2, metalness: 0.5 })
+    );
+    atcCab.position.set(-22, 25.5, -20);
+    const planeFuselage = new THREE.Mesh(
+      new THREE.CapsuleGeometry(1.4, 14, 6, 10),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 })
+    );
+    planeFuselage.rotation.x = Math.PI / 2;
+    planeFuselage.position.set(0, 2.2, 18);
+    const planeWing = new THREE.Mesh(
+      new THREE.BoxGeometry(16, 0.25, 3.2),
+      new THREE.MeshLambertMaterial({ color: 0xcbd5e1 })
+    );
+    planeWing.position.set(0, 2.1, 18);
+    halGroup.add(runway, atcBase, atcCab, planeFuselage, planeWing);
+    worldGroup.add(halGroup);
+  } else {
+    // Bellandur Lake (Zone 2) & Agara Lake (Zone 3)
+    addLake(0.24, 1);
+    addLake(0.66, 1);
+  }
+
+  // Yellow/white rumbler strips before flyovers
+  rumblerRatios.forEach((rPos) => {
+    const rPt = sampleSpline(spline, spline.totalDist * rPos);
+    for (let sIdx = 0; sIdx < 4; sIdx++) {
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH * 0.44, 0.45), rumblerMat);
+      strip.rotation.x = -Math.PI / 2;
+      strip.rotation.z = -rPt.heading;
+      strip.position.set(
+        rPt.x - rPt.rx * (halfW * 0.52) + rPt.tx * (sIdx * 1.4),
+        rPt.y + 0.035,
+        rPt.z - rPt.rz * (halfW * 0.52) + rPt.tz * (sIdx * 1.4)
+      );
+      worldGroup.add(strip);
+    }
+  });
 
   for (let d = 16; d < spline.totalDist - 16; d += 22) {
     const ratio = d / spline.totalDist;
     const pt = sampleSpline(spline, d);
 
-    // Namma Metro Portal Viaduct (Zone 1: Ecospace -> Bellandur)
-    if (ratio < 0.30 && Math.floor(d / 22) % 2 === 0) {
+    // White-topping concrete patches & tarred repair patches on ORR
+    if (ratio > 0.26 && ratio < 0.62 && Math.floor(d / 22) % 3 === 0) {
+      const wt = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH * 0.45, 16), whiteTopMat);
+      wt.rotation.x = -Math.PI / 2;
+      wt.rotation.z = -pt.heading;
+      wt.position.set(pt.x - pt.rx * (halfW * 0.5), pt.y + 0.015, pt.z - pt.rz * (halfW * 0.5));
+      worldGroup.add(wt);
+    } else if (rand() < 0.28) {
+      const tp = new THREE.Mesh(new THREE.PlaneGeometry(3.2 + rand() * 3.5, 4 + rand() * 5), tarPatchMat);
+      tp.rotation.x = -Math.PI / 2;
+      tp.rotation.z = -pt.heading;
+      const tLat = -2 - rand() * 8;
+      tp.position.set(pt.x + pt.rx * tLat, pt.y + 0.02, pt.z + pt.rz * tLat);
+      worldGroup.add(tp);
+    }
+
+    // Water puddles near lakes
+    if (
+      (!isVarthur && ((ratio > 0.20 && ratio < 0.30) || (ratio > 0.60 && ratio < 0.72))) ||
+      (isVarthur && ratio > 0.78 && ratio < 0.90)
+    ) {
+      if (rand() < 0.4) {
+        const pud = new THREE.Mesh(new THREE.CircleGeometry(1.4 + rand() * 1.1, 10), puddleMat);
+        pud.rotation.x = -Math.PI / 2;
+        const pLat = -halfW + 1.8 + rand() * 3.2;
+        pud.position.set(pt.x + pt.rx * pLat, pt.y + 0.025, pt.z + pt.rz * pLat);
+        worldGroup.add(pud);
+      }
+    }
+
+    // Warm Bengaluru streetlights along footpaths
+    if (Math.floor(d / 22) % 2 === 0 && pt.y < 1.2) {
+      const lOff = halfW + 1.1;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 6.2, 6), poleMat);
+      pole.position.set(pt.x - pt.rx * lOff, pt.y + 3.1, pt.z - pt.rz * lOff);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 0.12), poleMat);
+      arm.position.set(pt.x - pt.rx * (lOff - 0.8), pt.y + 6.1, pt.z - pt.rz * (lOff - 0.8));
+      arm.rotation.y = pt.heading;
+      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.14, 0.35), lampGlowMat);
+      bulb.position.set(pt.x - pt.rx * (lOff - 1.5), pt.y + 6.0, pt.z - pt.rz * (lOff - 1.5));
+      bulb.rotation.y = pt.heading;
+      worldGroup.add(pole, arm, bulb);
+    }
+
+    // Namma Metro Portal Viaduct (ORR Zone 1 only)
+    if (!isVarthur && ratio < 0.30 && Math.floor(d / 22) % 2 === 0) {
       const sOff = halfW + 4.4;
       const pLx = pt.x - pt.rx * sOff;
       const pLz = pt.z - pt.rz * sOff;
@@ -296,7 +602,8 @@ export function buildStaticWorld(spline) {
     }
 
     [-1, 1].forEach((side) => {
-      if (ratio > 0.56 && ratio < 0.76 && side === 1) {
+      // Skip buildings on lake / HAL runway sides
+      if (!isVarthur && ratio > 0.56 && ratio < 0.76 && side === 1) {
         if (rand() < 0.65) {
           const tx = pt.x + pt.rx * (halfW + 6.5);
           const tz = pt.z + pt.rz * (halfW + 6.5);
@@ -304,9 +611,39 @@ export function buildStaticWorld(spline) {
         }
         return;
       }
+      if (isVarthur && ((ratio > 0.28 && ratio < 0.50) || (ratio > 0.78 && ratio < 0.90)) && side === 1) {
+        if (rand() < 0.6) {
+          const tx = pt.x + pt.rx * (halfW + 6.5);
+          const tz = pt.z + pt.rz * (halfW + 6.5);
+          if (isClearOfRoad(tx, tz, 2.2, spline)) addTree(tx, tz, rand() < 0.4 ? leafOrange : leafGreen);
+        }
+        return;
+      }
+
       let bw, bh, bd, mat;
       let shop = false;
-      if (ratio < 0.26) {
+      if (isVarthur) {
+        if (ratio < 0.24) {
+          bw = 9 + rand() * 5;
+          bh = 9 + rand() * 9;
+          bd = 11 + rand() * 5;
+          mat = commMat;
+          shop = true;
+        } else if (ratio < 0.74) {
+          bw = 11 + rand() * 6;
+          bh = 12 + rand() * 16;
+          bd = 12 + rand() * 6;
+          mat = ratio < 0.56 ? techMat : commMat;
+          shop = rand() < 0.45;
+        } else {
+          // Sobha Dream Acres / Varthur high-rise apartments
+          bw = 13 + rand() * 6;
+          bh = 22 + rand() * 18;
+          bd = 13 + rand() * 6;
+          mat = aptMats[Math.floor(rand() * aptMats.length)];
+          shop = rand() < 0.35;
+        }
+      } else if (ratio < 0.26) {
         bw = 12 + rand() * 8;
         bh = 22 + rand() * 24;
         bd = 14 + rand() * 8;
@@ -334,17 +671,45 @@ export function buildStaticWorld(spline) {
         bldg.position.set(bx, bh * 0.5, bz);
         bldg.rotation.y = pt.heading;
         worldGroup.add(bldg);
-        if (shop) {
-          const board = new THREE.Mesh(
-            new THREE.BoxGeometry(0.3, 1.1, bd * 0.6),
-            new THREE.MeshBasicMaterial({ color: shopColors[Math.floor(rand() * shopColors.length)] })
+        if (!isVarthur && ratio < 0.26 && rand() < 0.5) {
+          const tSign = new THREE.Mesh(
+            new THREE.BoxGeometry(0.35, 2.2, bd * 0.72),
+            techSignMats[Math.floor(rand() * techSignMats.length)]
           );
-          board.position.set(bx - pt.rx * side * (bw * 0.5 + 0.2), 3.3, bz - pt.rz * side * (bw * 0.5 + 0.2));
+          tSign.position.set(bx - pt.rx * side * (bw * 0.5 + 0.25), bh * 0.78, bz - pt.rz * side * (bw * 0.5 + 0.25));
+          tSign.rotation.y = pt.heading;
+          worldGroup.add(tSign);
+        } else if (isVarthur && ratio > 0.88 && rand() < 0.65) {
+          const sSign = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.2, bd * 0.72), sobhaSignMat);
+          sSign.position.set(bx - pt.rx * side * (bw * 0.5 + 0.25), bh * 0.75, bz - pt.rz * side * (bw * 0.5 + 0.25));
+          sSign.rotation.y = pt.heading;
+          worldGroup.add(sSign);
+        } else if (shop) {
+          const signs = isVarthur && ratio < 0.24 ? indiranagarSignMats : darshiniSignMats;
+          const board = new THREE.Mesh(
+            new THREE.BoxGeometry(0.35, 1.4, bd * 0.7),
+            signs[Math.floor(rand() * signs.length)]
+          );
+          board.position.set(bx - pt.rx * side * (bw * 0.5 + 0.25), 3.4, bz - pt.rz * side * (bw * 0.5 + 0.25));
           board.rotation.y = pt.heading;
           worldGroup.add(board);
         }
       }
-      if (rand() < 0.42) {
+      // Dense rain-tree canopies with pink Tabebuia blossoms & dappled shadows (HSR on ORR, Indiranagar 100ft Rd on Varthur)
+      if ((!isVarthur && ratio > 0.76) || (isVarthur && ratio < 0.24)) {
+        const tx = pt.x + pt.rx * side * (halfW + 4.8);
+        const tz = pt.z + pt.rz * side * (halfW + 4.8);
+        if (isClearOfRoad(tx, tz, 2.2, spline)) {
+          const cMat = rand() < 0.35 ? leafPink : rand() < 0.65 ? leafDark : leafGreen;
+          addTree(tx, tz, cMat, true);
+          if (rand() < 0.55) {
+            const sh = new THREE.Mesh(new THREE.CircleGeometry(4.5, 8), shadowMat);
+            sh.rotation.x = -Math.PI / 2;
+            sh.position.set(pt.x + pt.rx * side * (halfW * 0.48), pt.y + 0.025, pt.z + pt.rz * side * (halfW * 0.48));
+            worldGroup.add(sh);
+          }
+        }
+      } else if (rand() < 0.42) {
         const tx = pt.x + pt.rx * side * (halfW + 5.8);
         const tz = pt.z + pt.rz * side * (halfW + 5.8);
         if (isClearOfRoad(tx, tz, 2.2, spline)) addTree(tx, tz, rand() < 0.35 ? leafOrange : leafGreen);

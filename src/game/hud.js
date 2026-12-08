@@ -1,4 +1,4 @@
-import { BIKE, SEGMENTS } from '../config/constants.js';
+import { BIKE, ORR_SEGMENTS } from '../config/constants.js';
 import { clamp } from '../engine/math.js';
 import { getSegment } from '../engine/spline.js';
 import { gameState } from './state.js';
@@ -20,7 +20,7 @@ export function updateHUD() {
   const tEl = document.getElementById('hudTimer');
   tEl.textContent = timeLeft.toFixed(1) + 's';
   tEl.classList.toggle('urgent', timeLeft <= 15 && state === 'PLAYING');
-  document.getElementById('hudSpeed').textContent = Math.round(Math.abs(player.speed) * 3.4);
+  document.getElementById('hudSpeed').textContent = Math.round(Math.abs(player.speed) * 3.1);
   document.getElementById('hudGear').textContent = 'G' + audio.gear;
   document.getElementById('hudNearMiss').textContent = nearMissCount;
 
@@ -30,7 +30,8 @@ export function updateHUD() {
   document.getElementById('hudDist').textContent = remTxt;
   document.getElementById('hudProgress').style.width = Math.round(ratio * 100) + '%';
 
-  const seg = SEGMENTS[getSegment(ratio)];
+  const segments = gameState.currentMode.segments || ORR_SEGMENTS;
+  const seg = segments[getSegment(ratio, segments)];
   document.getElementById('hudSegmentName').textContent = seg.name;
   document.getElementById('hudHornBar').style.width = ((1 - clamp(player.hornCd / BIKE.hornCd, 0, 1)) * 100) + '%';
   const nitroEl = document.getElementById('hudNitroBar');
@@ -79,8 +80,6 @@ export function finishRun(won, reason = 'timeout') {
 
   document.getElementById('statTime').textContent = gameState.timeLeft.toFixed(1) + 's';
   document.getElementById('statNear').textContent = gameState.nearMissCount;
-  document.getElementById('statPotholes').textContent = gameState.potholesHit;
-  document.getElementById('statFalls').textContent = gameState.fallsCount;
   document.getElementById('resSub').textContent = `${gameState.currentMode.label}`;
 
   const badge = document.getElementById('resBadge');

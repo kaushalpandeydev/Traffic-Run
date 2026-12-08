@@ -26,11 +26,12 @@ export const gameState = {
   bikeMesh: null,
   fpRig: null,
   routeSpline: null,
+  builtRouteKey: 'orr',
   traffic: [],
   potholes: [],
   cows: [],
   sparks: [],
-  currentMode: MODES.afternoon,
+  currentMode: MODES.bengaluru,
   state: 'MENU', // 'MENU' | 'PLAYING' | 'RESULT'
   camMode: 'THIRD', // 'THIRD' | 'FIRST'
   player: null,

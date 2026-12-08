@@ -34,6 +34,24 @@ export function makeSignTex(text, bg, fg) {
   return new THREE.CanvasTexture(c);
 }
 
+export function makeShopSignTex(text, bg, fg) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 512, 128);
+  g.strokeStyle = fg;
+  g.lineWidth = 6;
+  g.strokeRect(6, 6, 500, 116);
+  g.fillStyle = fg;
+  g.font = '800 34px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 256, 66);
+  return new THREE.CanvasTexture(c);
+}
+
 export function makeFacadeTex(base, win, cols, rows) {
   const c = document.createElement('canvas');
   c.width = 256;

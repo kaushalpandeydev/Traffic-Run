@@ -98,9 +98,65 @@ if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
   document.getElementById('touchPedal').classList.remove('hidden');
 }
 
+function drawRoutePreview(canvasId, spline, strokeCol, showTrafficDots) {
+  const c = document.getElementById(canvasId);
+  if (!c || !spline) return;
+  const ctx = c.getContext('2d');
+  const w = c.width;
+  const h = c.height;
+  const b = spline.bounds;
+  const pad = 12;
+  ctx.clearRect(0, 0, w, h);
+  const sc = Math.min((w - pad * 2) / ((b.maxX - b.minX) || 1), (h - pad * 2) / ((b.maxZ - b.minZ) || 1));
+  const ox = (w - (b.maxX - b.minX) * sc) * 0.5 - b.minX * sc;
+  const oy = (h - (b.maxZ - b.minZ) * sc) * 0.5 - b.minZ * sc;
+  const s = spline.samples;
+
+  ctx.beginPath();
+  ctx.moveTo(s[0].x * sc + ox, s[0].z * sc + oy);
+  for (let i = 4; i < s.length; i += 4) ctx.lineTo(s[i].x * sc + ox, s[i].z * sc + oy);
+  ctx.strokeStyle = strokeCol;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  if (showTrafficDots) {
+    ctx.fillStyle = '#fb7185';
+    [0.2, 0.35, 0.5, 0.65, 0.8].forEach((r) => {
+      const pt = s[Math.floor(r * (s.length - 1))];
+      ctx.beginPath();
+      ctx.arc(pt.x * sc + ox, pt.z * sc + oy, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  // Start (amber) & Finish (emerald)
+  ctx.fillStyle = '#fbbf24';
+  ctx.beginPath();
+  ctx.arc(s[0].x * sc + ox, s[0].z * sc + oy, 4, 0, Math.PI * 2);
+  ctx.fill();
+  const end = s[s.length - 1];
+  ctx.fillStyle = '#34d399';
+  ctx.beginPath();
+  ctx.arc(end.x * sc + ox, end.z * sc + oy, 4, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function selectMode(mode) {
+  applyModeVisuals(mode);
+  if (gameState.builtRouteKey !== mode.routeKey) {
+    gameState.builtRouteKey = mode.routeKey;
+    gameState.routeSpline = buildSpline(mode.gps, mode.routeScale, mode.flyovers);
+    buildStaticWorld(gameState.routeSpline, mode);
+    spawnDynamicEntities(gameState.routeSpline, mode);
+    resetPlayer();
+  }
+}
+
 // UI Buttons
-document.getElementById('modeAfternoon').addEventListener('click', () => applyModeVisuals(MODES.afternoon));
-document.getElementById('modeRush').addEventListener('click', () => applyModeVisuals(MODES.rush));
+document.getElementById('modeOrr').addEventListener('click', () => selectMode(MODES.bengaluru));
+document.getElementById('modeVarthur').addEventListener('click', () => selectMode(MODES.varthur));
+document.getElementById('modeEmpty').addEventListener('click', () => selectMode(MODES.empty));
 document.getElementById('btnStart').addEventListener('click', startGame);
 document.getElementById('btnCamToggle').addEventListener('click', toggleCam);
 document.getElementById('btnRetryHud').addEventListener('click', startGame);
@@ -120,8 +176,12 @@ window.addEventListener('resize', () => {
 // Boot Immediately
 const wrapEl = document.getElementById('canvasWrap');
 initThree(wrapEl);
-gameState.routeSpline = buildSpline(BAKED_GPS);
-buildStaticWorld(gameState.routeSpline);
+gameState.routeSpline = buildSpline(MODES.bengaluru.gps, MODES.bengaluru.routeScale, MODES.bengaluru.flyovers);
+const varthurPreviewSpline = buildSpline(MODES.varthur.gps, MODES.varthur.routeScale, MODES.varthur.flyovers);
+drawRoutePreview('mapPreviewOrr', gameState.routeSpline, '#fb923c', true);
+drawRoutePreview('mapPreviewVarthur', varthurPreviewSpline, '#34d399', true);
+drawRoutePreview('mapPreviewEmpty', gameState.routeSpline, '#38bdf8', false);
+buildStaticWorld(gameState.routeSpline, gameState.currentMode);
 spawnDynamicEntities(gameState.routeSpline, gameState.currentMode);
 resetPlayer();
 

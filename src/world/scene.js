@@ -133,10 +133,12 @@ export function applyModeVisuals(mode) {
   }
   if (cloudMat) cloudMat.color.setHex(mode.cloudColor);
 
-  const btnDay = document.getElementById('modeAfternoon');
-  const btnRush = document.getElementById('modeRush');
-  if (btnDay && btnRush) {
-    btnDay.classList.toggle('selected-day', mode.id === 'afternoon');
-    btnRush.classList.toggle('selected-rush', mode.id === 'rush');
+  const btnOrr = document.getElementById('modeOrr');
+  const btnVarthur = document.getElementById('modeVarthur');
+  const btnEmpty = document.getElementById('modeEmpty');
+  if (btnOrr && btnVarthur && btnEmpty) {
+    btnOrr.classList.toggle('selected-rush', mode.id === 'orr');
+    btnVarthur.classList.toggle('selected-rush', mode.id === 'varthur');
+    btnEmpty.classList.toggle('selected-day', mode.id === 'empty');
   }
 }

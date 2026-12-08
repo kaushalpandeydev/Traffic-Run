@@ -121,7 +121,7 @@
     <div></div>
 
     <!-- Center Title & Controls -->
-    <div class="flex flex-col items-center text-center w-full max-w-md">
+    <div class="flex flex-col items-center text-center w-full max-w-xl">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[11px] font-bold tracking-widest uppercase text-amber-300 mb-4">
         🏍️ 3D Highway Runner
       </div>
@@ -129,16 +129,21 @@
         TRAFFIC <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400">RUN 3D</span>
       </h1>
 
-      <!-- Minimal Mode Selector -->
-      <div class="grid grid-cols-2 gap-3 w-full mb-5">
-        <button id="modeAfternoon" type="button" class="mode-card selected-day rounded-2xl py-3 px-4 text-center cursor-pointer backdrop-blur-md">
-          <div class="font-extrabold text-sm text-sky-200">☀️ DAY</div>
-          <div class="text-[11px] text-slate-300 font-semibold mt-0.5">75s • Normal</div>
+      <!-- Map Selector Cards (Route Map Only) -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full mb-5">
+        <button id="modeOrr" type="button" class="mode-card selected-rush rounded-2xl p-3 text-center cursor-pointer backdrop-blur-md flex flex-col items-center gap-2">
+          <canvas id="mapPreviewOrr" width="140" height="86" class="w-full h-20 rounded-xl bg-slate-950/85 border border-white/10"></canvas>
+          <div class="font-extrabold text-xs text-amber-200 tracking-wide">EcoSpace -> HSR</div>
         </button>
 
-        <button id="modeRush" type="button" class="mode-card rounded-2xl py-3 px-4 text-center cursor-pointer backdrop-blur-md">
-          <div class="font-extrabold text-sm text-orange-200">🌇 RUSH HOUR</div>
-          <div class="text-[11px] text-slate-300 font-semibold mt-0.5">95s • Hard</div>
+        <button id="modeVarthur" type="button" class="mode-card rounded-2xl p-3 text-center cursor-pointer backdrop-blur-md flex flex-col items-center gap-2">
+          <canvas id="mapPreviewVarthur" width="140" height="86" class="w-full h-20 rounded-xl bg-slate-950/85 border border-white/10"></canvas>
+          <div class="font-extrabold text-xs text-emerald-200 tracking-wide">Indiranagar -> Varthur</div>
+        </button>
+
+        <button id="modeEmpty" type="button" class="mode-card rounded-2xl p-3 text-center cursor-pointer backdrop-blur-md flex flex-col items-center gap-2">
+          <canvas id="mapPreviewEmpty" width="140" height="86" class="w-full h-20 rounded-xl bg-slate-950/85 border border-white/10"></canvas>
+          <div class="font-extrabold text-xs text-sky-200 tracking-wide">Empty Map <span class="text-[10px] font-semibold text-slate-300">(No traffic)</span></div>
         </button>
       </div>
 
@@ -160,7 +165,7 @@
       <h2 id="resTitle" class="text-3xl font-extrabold text-white mb-1">Finished!</h2>
       <p id="resSub" class="text-xs text-slate-300 mb-5">Traffic Run 3D</p>
 
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">
+      <div class="grid grid-cols-2 gap-2.5 mb-6">
         <div class="bg-slate-800/80 rounded-2xl p-3 border border-white/10">
           <div class="text-[10px] uppercase text-slate-300 font-semibold">Time Left</div>
           <div id="statTime" class="mono text-lg font-extrabold text-amber-300 mt-0.5">0.0s</div>
@@ -168,14 +173,6 @@
         <div class="bg-slate-800/80 rounded-2xl p-3 border border-white/10">
           <div class="text-[10px] uppercase text-slate-300 font-semibold">Near Miss</div>
           <div id="statNear" class="mono text-lg font-extrabold text-emerald-300 mt-0.5">0</div>
-        </div>
-        <div class="bg-slate-800/80 rounded-2xl p-3 border border-white/10">
-          <div class="text-[10px] uppercase text-slate-300 font-semibold">Potholes</div>
-          <div id="statPotholes" class="mono text-lg font-extrabold text-orange-300 mt-0.5">0</div>
-        </div>
-        <div class="bg-slate-800/80 rounded-2xl p-3 border border-white/10">
-          <div class="text-[10px] uppercase text-slate-300 font-semibold">Falls</div>
-          <div id="statFalls" class="mono text-lg font-extrabold text-rose-400 mt-0.5">0</div>
         </div>
       </div>
 
